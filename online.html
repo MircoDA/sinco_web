@@ -1,0 +1,2145 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sinco Online — Multiplayer</title>
+    <!-- PeerJS per connessioni Peer-to-Peer gratuite senza server -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <style>
+        /* =========================================================
+           VARIABILI TEMA "TRADIZIONE DIPINTA"
+           ========================================================= */
+        :root {
+            --bg-dark: #091e15;
+            --bg-mid: #123828;
+            --panel-bg: rgba(10, 34, 24, 0.94);
+            --panel-border: rgba(212, 168, 75, 0.42);
+            --gold: #d4a84b;
+            --gold-light: #f6dc8d;
+            --crimson: #8a1c28;
+            --crimson-dark: #5c1018;
+            --text-main: #f8f3e6;
+            --text-muted: #b7c9be;
+            --paper: #faf3e0;
+            --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            min-height: 100%;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            background: radial-gradient(circle at top, #174633 0%, #091e15 72%);
+            color: var(--text-main);
+            overflow-x: hidden;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* =========================================================
+           BOTTONI & INPUT RIUTILIZZABILI
+           ========================================================= */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(212, 168, 75, 0.4);
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.14s ease, filter 0.14s ease, border-color 0.14s ease;
+            text-decoration: none;
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .btn:active {
+            transform: scale(0.96);
+        }
+
+        .btn-gold {
+            background: linear-gradient(135deg, var(--gold-light), var(--gold));
+            color: #1c1202;
+            border-color: #fff3c4;
+        }
+
+        .btn-crimson {
+            background: linear-gradient(135deg, #a62331, var(--crimson-dark));
+            color: #fff;
+            border-color: rgba(248, 113, 113, 0.5);
+        }
+
+        .btn-ghost {
+            background: rgba(255, 255, 255, 0.07);
+            color: var(--text-main);
+            border-color: rgba(212, 168, 75, 0.35);
+        }
+
+        .btn-sm {
+            padding: 7px 11px;
+            font-size: 12px;
+        }
+
+        .input {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(212, 168, 75, 0.4);
+            background: rgba(4, 16, 11, 0.85);
+            color: #fff;
+            font-size: 14px;
+            font-weight: 600;
+            outline: none;
+        }
+
+        .input:focus {
+            border-color: var(--gold-light);
+        }
+
+        .input-code {
+            text-align: center;
+            letter-spacing: 0.22em;
+            font-size: 16px;
+            font-weight: 900;
+            max-width: 130px;
+        }
+
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 8px #22c55e;
+            flex-shrink: 0;
+        }
+
+        .dot.connecting {
+            background: #facc15;
+            box-shadow: 0 0 8px #facc15;
+        }
+
+        /* =========================================================
+           SCHERMATA 1: LOBBY ONLINE
+           ========================================================= */
+        .lobby-shell {
+            min-height: 100dvh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 18px 14px;
+        }
+
+        .lobby-card {
+            width: 100%;
+            max-width: 480px;
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 20px;
+            padding: 24px 18px;
+            box-shadow: var(--shadow);
+        }
+
+        .brand-title {
+            text-align: center;
+            font-size: 30px;
+            font-weight: 900;
+            letter-spacing: 0.14em;
+            color: var(--gold-light);
+            line-height: 1.1;
+        }
+
+        .brand-sub {
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 4px;
+            margin-bottom: 18px;
+        }
+
+        .box {
+            background: rgba(5, 20, 14, 0.72);
+            border: 1px solid rgba(212, 168, 75, 0.28);
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+
+        .box-title {
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--gold-light);
+            margin-bottom: 8px;
+        }
+
+        .box-desc {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin: 0 0 10px 0;
+            line-height: 1.4;
+        }
+
+        .room-code-big {
+            font-size: 36px;
+            font-weight: 900;
+            letter-spacing: 0.24em;
+            color: var(--gold-light);
+            background: rgba(0, 0, 0, 0.38);
+            border: 1px dashed rgba(212, 168, 75, 0.6);
+            border-radius: 12px;
+            padding: 10px;
+            text-align: center;
+            margin: 10px 0 12px;
+        }
+
+        .role-list {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .role-btn {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            text-align: left;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(212, 168, 75, 0.36);
+            background: rgba(14, 46, 33, 0.85);
+            color: #fff;
+            cursor: pointer;
+            transition: transform 0.14s ease, border-color 0.14s ease;
+        }
+
+        .role-btn:hover {
+            border-color: var(--gold-light);
+            transform: translateY(-1px);
+        }
+
+        .role-btn.accent {
+            background: linear-gradient(135deg, rgba(138, 28, 40, 0.92), rgba(84, 15, 22, 0.95));
+            border-color: rgba(212, 168, 75, 0.68);
+        }
+
+        .role-icon {
+            font-size: 22px;
+            flex-shrink: 0;
+        }
+
+        .role-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--gold-light);
+        }
+
+        .role-sub {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .offline-footer {
+            text-align: center;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(212, 168, 75, 0.2);
+        }
+
+        /* =========================================================
+           SCHERMATA 2: SCELTA CARTELLE (10 CARTELLE)
+           ========================================================= */
+        .boards-shell {
+            max-width: 1040px;
+            margin: 0 auto;
+            padding: 14px 12px 28px;
+        }
+
+        .topbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 14px;
+            padding: 10px 14px;
+            margin-bottom: 14px;
+            box-shadow: var(--shadow);
+        }
+
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--gold-light);
+        }
+
+        .boards-intro {
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-muted);
+            margin: 0 0 14px;
+        }
+
+        .boards-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        @media (min-width: 720px) {
+            .boards-grid {
+                grid-template-columns: repeat(5, 1fr);
+            }
+        }
+
+        .board-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 12px 10px;
+            border-radius: 14px;
+            border: 1px solid rgba(212, 168, 75, 0.32);
+            background: var(--panel-bg);
+            color: var(--text-main);
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.34);
+            transition: transform 0.15s ease, border-color 0.15s ease;
+        }
+
+        .board-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            border-color: var(--gold-light);
+        }
+
+        .board-btn.is-taken {
+            opacity: 0.46;
+            filter: grayscale(0.45);
+            cursor: not-allowed;
+        }
+
+        .board-btn.is-mine {
+            border-color: #4ade80;
+            box-shadow: 0 0 0 1px #4ade80, 0 8px 22px rgba(34, 197, 94, 0.25);
+        }
+
+        .board-thumb {
+            width: 76px;
+            aspect-ratio: 3 / 5;
+            border-radius: 7px;
+            overflow: hidden;
+            background: var(--paper);
+            border: 1px solid rgba(28, 22, 18, 0.45);
+            margin-bottom: 8px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+        }
+
+        .board-name {
+            font-size: 12px;
+            font-weight: 800;
+            text-align: center;
+            color: var(--gold-light);
+        }
+
+        .owner-badge {
+            margin-top: 5px;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(185, 28, 28, 0.35);
+            border: 1px solid rgba(248, 113, 113, 0.55);
+            color: #fecaca;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .owner-badge.mine {
+            background: rgba(22, 163, 74, 0.28);
+            border-color: rgba(74, 222, 128, 0.65);
+            color: #bbf7d0;
+        }
+
+        /* =========================================================
+           SCHERMATA 3: GIOCO A TUTTO SCHERMO (UI MINIMA)
+           ========================================================= */
+        .game-shell {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px;
+            background: radial-gradient(circle at center, #143f2d 0%, #071911 100%);
+            overflow: hidden;
+        }
+
+        .sinco-grid {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            grid-template-rows: repeat(5, minmax(0, 1fr));
+            gap: 5px;
+            width: min(calc(100vw - 16px), calc((100dvh - 16px) * 0.64));
+            height: min(calc(100dvh - 16px), calc((100vw - 16px) / 0.64));
+            padding: 6px;
+            border-radius: 14px;
+            background: rgba(6, 22, 15, 0.85);
+            border: 2px solid rgba(212, 168, 75, 0.55);
+            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6);
+        }
+
+        .card-cell {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 7px;
+            overflow: hidden;
+            background: var(--paper);
+            border: 1.5px solid rgba(28, 22, 18, 0.45);
+            padding: 0;
+            cursor: pointer;
+            transition: transform 0.12s ease, box-shadow 0.15s ease;
+        }
+
+        .card-cell:active {
+            transform: scale(0.95);
+        }
+
+        .card-cell.is-center {
+            box-shadow: inset 0 0 0 2.5px var(--gold), 0 0 10px rgba(212, 168, 75, 0.55);
+            border-color: var(--gold-light);
+        }
+
+        .card-cell.is-highlighted {
+            box-shadow: 0 0 0 3px #facc15, 0 0 16px #facc15;
+            z-index: 5;
+        }
+
+        .card-visual {
+            width: 100%;
+            height: 100%;
+            display: block;
+            transition: opacity 0.2s ease, filter 0.2s ease;
+        }
+
+        .card-visual img,
+        .card-visual svg {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .card-cell.is-marked .card-visual {
+            opacity: 0.48;
+            filter: saturate(0.7);
+        }
+
+        /* Farfallina colorata */
+        .butterfly-wrap {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            animation: popIn 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
+        }
+
+        .butterfly-wrap svg {
+            width: 78%;
+            height: 78%;
+            filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5));
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.25) rotate(-14deg); opacity: 0; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        /* Menu a tendina flottante in alto a destra */
+        .fab-menu-wrap {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            z-index: 60;
+        }
+
+        .fab-btn {
+            position: relative;
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            border: 1px solid rgba(212, 168, 75, 0.65);
+            background: rgba(10, 34, 24, 0.92);
+            color: var(--gold-light);
+            font-size: 20px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+            backdrop-filter: blur(8px);
+        }
+
+        .fab-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            min-width: 19px;
+            height: 19px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, var(--gold-light), var(--gold));
+            color: #1c1202;
+            font-size: 11px;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .dropdown-panel {
+            position: absolute;
+            top: 52px;
+            right: 0;
+            width: 272px;
+            max-width: calc(100vw - 20px);
+            background: rgba(9, 30, 21, 0.97);
+            border: 1px solid var(--panel-border);
+            border-radius: 16px;
+            padding: 12px;
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(12px);
+        }
+
+        .dd-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .dd-title {
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--gold-light);
+        }
+
+        .dd-count {
+            font-size: 11px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(212, 168, 75, 0.16);
+            color: var(--gold-light);
+        }
+
+        .dd-room-banner {
+            padding: 6px 9px;
+            border-radius: 8px;
+            background: rgba(34, 197, 94, 0.14);
+            border: 1px solid rgba(74, 222, 128, 0.36);
+            font-size: 11px;
+            font-weight: 700;
+            color: #bbf7d0;
+            margin-bottom: 10px;
+        }
+
+        .dd-label {
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        .prizes-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+            margin-bottom: 12px;
+        }
+
+        .prize-pill {
+            padding: 6px 4px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text-main);
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+            text-align: center;
+            line-height: 1.15;
+        }
+
+        .prize-pill.won {
+            background: linear-gradient(135deg, var(--gold-light), var(--gold));
+            color: #1c1202;
+            border-color: #fffbeb;
+        }
+
+        .prize-pill.taken-other {
+            background: rgba(185, 28, 28, 0.22);
+            border-color: rgba(248, 113, 113, 0.45);
+            color: #fecaca;
+        }
+
+        .prize-sub {
+            display: block;
+            font-size: 9px;
+            font-weight: 700;
+            margin-top: 2px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .dd-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(212, 168, 75, 0.2);
+        }
+
+        .dd-item {
+            width: 100%;
+            text-align: left;
+            padding: 9px 10px;
+            border-radius: 9px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-main);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .dd-item:hover {
+            background: rgba(255, 255, 255, 0.11);
+        }
+
+        .dd-item.danger {
+            color: #fca5a5;
+            border-color: rgba(248, 113, 113, 0.25);
+        }
+
+        /* Barra compatta estrazione rapida per Host "Gioca + Tira Carte" */
+        .quick-draw-bar {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            z-index: 60;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 10px 5px 6px;
+            border-radius: 999px;
+            background: rgba(10, 34, 24, 0.93);
+            border: 1px solid rgba(212, 168, 75, 0.58);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+            max-width: calc(100vw - 70px);
+        }
+
+        .qd-btn {
+            padding: 7px 12px;
+            border-radius: 999px;
+            border: none;
+            background: linear-gradient(135deg, var(--gold-light), var(--gold));
+            color: #1c1202;
+            font-size: 12px;
+            font-weight: 900;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .qd-text {
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--gold-light);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* =========================================================
+           SCHERMATA 4: TABELLONE MAZZIERE ONLINE
+           ========================================================= */
+        .dealer-shell {
+            max-width: 980px;
+            margin: 0 auto;
+            padding: 14px 12px 30px;
+        }
+
+        .dealer-prizes-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(212, 168, 75, 0.2);
+        }
+
+        .dealer-prize-chip {
+            font-size: 11px;
+            font-weight: 800;
+            padding: 4px 9px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: var(--text-muted);
+        }
+
+        .dealer-prize-chip.won {
+            background: linear-gradient(135deg, var(--gold-light), var(--gold));
+            color: #1c1202;
+            border-color: #fffbeb;
+        }
+
+        .dealer-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 14px;
+        }
+
+        @media (min-width: 760px) {
+            .dealer-grid {
+                grid-template-columns: 280px 1fr;
+                align-items: start;
+            }
+        }
+
+        .dealer-panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: var(--shadow);
+        }
+
+        .last-card-box {
+            width: 148px;
+            aspect-ratio: 3 / 5;
+            margin: 0 auto 12px;
+            border-radius: 10px;
+            overflow: hidden;
+            background: rgba(0, 0, 0, 0.28);
+            border: 2px dashed rgba(212, 168, 75, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-size: 12px;
+            text-align: center;
+            padding: 8px;
+        }
+
+        .last-card-box.has-card {
+            border-style: solid;
+            border-color: var(--gold-light);
+            padding: 0;
+            background: var(--paper);
+        }
+
+        .last-card-name {
+            text-align: center;
+            font-size: 16px;
+            font-weight: 900;
+            color: var(--gold-light);
+            margin-bottom: 12px;
+            min-height: 22px;
+        }
+
+        .history-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+            gap: 7px;
+            margin-top: 12px;
+        }
+
+        .mini-card {
+            aspect-ratio: 3 / 5;
+            border-radius: 6px;
+            overflow: hidden;
+            background: var(--paper);
+            border: 1px solid rgba(28, 22, 18, 0.45);
+            opacity: 0.24;
+        }
+
+        .mini-card.drawn {
+            opacity: 1;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+        }
+
+        /* =========================================================
+           TOAST, MODALE CONFERMA & CORIANDOLI
+           ========================================================= */
+        .toast {
+            position: fixed;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%) translateY(16px);
+            z-index: 120;
+            background: rgba(10, 34, 24, 0.96);
+            border: 1px solid var(--gold-light);
+            color: var(--gold-light);
+            padding: 11px 18px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 800;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            max-width: calc(100vw - 24px);
+            text-align: center;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast.big {
+            background: linear-gradient(135deg, var(--gold-light), var(--gold));
+            color: #1c1202;
+            font-size: 15px;
+        }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 130;
+            background: rgba(0, 0, 0, 0.65);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-box {
+            width: 100%;
+            max-width: 360px;
+            background: #0d2b1f;
+            border: 1px solid var(--panel-border);
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow: var(--shadow);
+        }
+
+        .modal-title {
+            font-size: 16px;
+            font-weight: 900;
+            color: var(--gold-light);
+            margin: 0 0 8px;
+        }
+
+        .modal-text {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin: 0 0 16px;
+            line-height: 1.45;
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 110;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- =========================================================
+         SCHERMATA 1: LOBBY ONLINE (CREA STANZA / ENTRA / RUOLI HOST)
+         ========================================================= -->
+    <section id="screen-lobby" class="lobby-shell">
+        <div class="lobby-card">
+            <div class="brand-title">SINCO ONLINE</div>
+            <div class="brand-sub">Cartelle senza doppioni e premi in tempo reale</div>
+
+            <!-- Vista iniziale: Nome + Crea o Entra -->
+            <div id="lobby-setup">
+                <div class="box">
+                    <div class="box-title">Il tuo Nome</div>
+                    <input type="text" id="input-name" class="input" maxlength="16" placeholder="Es. Marco">
+                </div>
+
+                <div class="box">
+                    <div class="box-title">👑 Sei il Mazziere / Organizzatore?</div>
+                    <p class="box-desc">Crea una stanza con codice e link d'invito. Potrai decidere se tirare le carte, giocare con una cartella o fare entrambe le cose.</p>
+                    <button type="button" id="btn-create-room" class="btn btn-gold" style="width:100%;">📡 Crea Stanza Online</button>
+                </div>
+
+                <div class="box" style="margin-bottom:0;">
+                    <div class="box-title">🎟️ Hai ricevuto un codice stanza?</div>
+                    <div class="row">
+                        <input type="text" id="input-code" class="input input-code" maxlength="4" inputmode="numeric" placeholder="0000">
+                        <button type="button" id="btn-join-room" class="btn btn-ghost" style="flex:1;">Entra in Stanza</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Vista Host connesso: Codice + Condividi + 3 Ruoli -->
+            <div id="lobby-host" class="hidden">
+                <div class="status-pill" style="justify-content:center;">
+                    <span id="host-dot" class="dot"></span>
+                    <span id="host-status-text">Stanza Attiva • 0 giocatori</span>
+                </div>
+
+                <div id="host-room-code" class="room-code-big">----</div>
+
+                <div class="row" style="justify-content:center; margin-bottom:14px;">
+                    <button type="button" id="btn-host-copy" class="btn btn-gold">🔗 Copia Link Invito</button>
+                    <button type="button" id="btn-host-close" class="btn btn-crimson">Chiudi Stanza</button>
+                </div>
+
+                <div class="box-title">Come vuoi partecipare?</div>
+                <div class="role-list">
+                    <button type="button" id="btn-role-both" class="role-btn accent">
+                        <span class="role-icon">🃏🦋</span>
+                        <div>
+                            <div class="role-title">Gioca + Tira Carte</div>
+                            <div class="role-sub">Scegli la tua cartella ed estrai le carte direttamente dalla schermata di gioco.</div>
+                        </div>
+                    </button>
+                    <button type="button" id="btn-role-dealer" class="role-btn">
+                        <span class="role-icon">🃏</span>
+                        <div>
+                            <div class="role-title">Solo Tirare Carte (Mazziere)</div>
+                            <div class="role-sub">Apri il tabellone delle 40 carte e segui i premi live.</div>
+                        </div>
+                    </button>
+                    <button type="button" id="btn-role-player" class="role-btn">
+                        <span class="role-icon">🦋</span>
+                        <div>
+                            <div class="role-title">Solo Giocare (senza tirare carte)</div>
+                            <div class="role-sub">Scegli la tua cartella e gioca a tutto schermo senza barra estrazione.</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Collegamento rapido alla versione Offline (index.html su GitHub) -->
+            <div class="offline-footer">
+                <a href="index.html" class="btn btn-ghost btn-sm">🎲 Preferisci giocare Offline? Apri versione classica</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         SCHERMATA 2: SCELTA CARTELLE ONLINE (10 CARTELLE)
+         ========================================================= -->
+    <section id="screen-boards" class="boards-shell hidden">
+        <div class="topbar">
+            <div class="status-pill">
+                <span id="boards-dot" class="dot"></span>
+                <span id="boards-status">Stanza ----</span>
+            </div>
+            <div class="row">
+                <button type="button" id="btn-boards-copy" class="btn btn-ghost btn-sm hidden">🔗 Copia Link</button>
+                <button type="button" id="btn-boards-role" class="btn btn-gold btn-sm hidden">🎛️ Ruolo</button>
+                <button type="button" id="btn-boards-leave" class="btn btn-crimson btn-sm">Esci</button>
+            </div>
+        </div>
+
+        <p class="boards-intro">Scegli la tua cartella in base alla <strong>carta al Centro</strong> (le cartelle già scelte si bloccano in tempo reale)</p>
+        <div id="boards-grid" class="boards-grid"></div>
+    </section>
+
+    <!-- =========================================================
+         SCHERMATA 3: GIOCO A TUTTO SCHERMO (UI MINIMA)
+         ========================================================= -->
+    <section id="screen-game" class="game-shell hidden">
+        <div id="sinco-grid" class="sinco-grid"></div>
+
+        <!-- Barra compatta estrazione rapida (solo per Host in modalità "Gioca + Tira Carte") -->
+        <div id="quick-draw-bar" class="quick-draw-bar hidden">
+            <button type="button" id="btn-qd-draw" class="qd-btn">🃏 Estrai</button>
+            <span id="qd-last" class="qd-text">0 / 40</span>
+        </div>
+
+        <!-- Unico pulsante Menu a tendina in alto a destra -->
+        <div class="fab-menu-wrap">
+            <button type="button" id="btn-fab-menu" class="fab-btn" aria-label="Menu">
+                ☰
+                <span id="fab-badge" class="fab-badge hidden">0</span>
+            </button>
+
+            <div id="dropdown-panel" class="dropdown-panel hidden">
+                <div class="dd-head">
+                    <div id="dd-board-title" class="dd-title">Centro: Asso di Denari</div>
+                    <div id="dd-count" class="dd-count">0 / 25</div>
+                </div>
+
+                <div id="dd-room-banner" class="dd-room-banner">Stanza ----</div>
+
+                <div class="dd-label">Premi (tocca per evidenziare)</div>
+                <div class="prizes-grid">
+                    <button type="button" class="prize-pill" data-prize="centro">Centro</button>
+                    <button type="button" class="prize-pill" data-prize="poker">Poker</button>
+                    <button type="button" class="prize-pill" data-prize="angolo">Angolo</button>
+                    <button type="button" class="prize-pill" data-prize="rombo">Rombo</button>
+                    <button type="button" class="prize-pill" data-prize="diagonale">Diagonale</button>
+                    <button type="button" class="prize-pill" data-prize="sinco">Sinco!</button>
+                </div>
+
+                <div class="dd-actions">
+                    <button type="button" id="btn-dd-reset" class="dd-item danger">🔄 Resetta Cartella</button>
+                    <button type="button" id="btn-dd-back" class="dd-item">⬅️ Cambia Cartella</button>
+                    <button type="button" id="btn-dd-dealer" class="dd-item hidden">🃏 Tabellone Mazziere</button>
+                    <button type="button" id="btn-dd-qd" class="dd-item hidden">🃏 Estrazione Rapida: ON</button>
+                    <button type="button" id="btn-dd-copy" class="dd-item hidden">🔗 Copia Link Stanza</button>
+                    <button type="button" id="btn-dd-leave" class="dd-item danger">🚪 Esci dalla Stanza</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         SCHERMATA 4: TABELLONE MAZZIERE ONLINE
+         ========================================================= -->
+    <section id="screen-dealer" class="dealer-shell hidden">
+        <div class="topbar">
+            <div>
+                <div class="status-pill">
+                    <span id="dealer-dot" class="dot"></span>
+                    <span id="dealer-room-label">Stanza: ----</span>
+                    <span id="dealer-players-label" class="dd-count">0 giocatori</span>
+                </div>
+                <div id="dealer-prizes-row" class="dealer-prizes-row"></div>
+            </div>
+            <div class="row">
+                <button type="button" id="btn-dealer-play" class="btn btn-ghost btn-sm">🦋 Gioca Cartella</button>
+                <button type="button" id="btn-dealer-copy" class="btn btn-gold btn-sm">🔗 Copia Link</button>
+                <button type="button" id="btn-dealer-close" class="btn btn-crimson btn-sm">Chiudi</button>
+            </div>
+        </div>
+
+        <div class="dealer-grid">
+            <div class="dealer-panel">
+                <div id="last-card-box" class="last-card-box">Premi Estrai per iniziare</div>
+                <div id="last-card-name" class="last-card-name"></div>
+                <button type="button" id="btn-draw-card" class="btn btn-gold" style="width:100%; margin-bottom:8px;">🃏 Estrai Carta</button>
+                <div class="row">
+                    <button type="button" id="btn-undo-card" class="btn btn-ghost btn-sm" style="flex:1;">↩️ Annulla</button>
+                    <button type="button" id="btn-new-round" class="btn btn-crimson btn-sm" style="flex:1;">🔄 Nuova Partita</button>
+                </div>
+            </div>
+
+            <div class="dealer-panel">
+                <div class="row" style="justify-content:space-between;">
+                    <div style="font-weight:900; color:var(--gold-light); font-size:14px;">
+                        Tabellone (<span id="dealer-counter">0 / 40</span>)
+                    </div>
+                    <div class="row">
+                        <button type="button" id="btn-view-order" class="btn btn-gold btn-sm">Ordine</button>
+                        <button type="button" id="btn-view-suit" class="btn btn-ghost btn-sm">Per Seme</button>
+                    </div>
+                </div>
+                <div id="dealer-history-grid" class="history-grid"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Toast & Modale Conferma -->
+    <div id="toast" class="toast"></div>
+    <div id="modal-confirm" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <h3 id="modal-title" class="modal-title">Conferma</h3>
+            <p id="modal-text" class="modal-text"></p>
+            <div class="row" style="justify-content:flex-end;">
+                <button type="button" id="btn-modal-cancel" class="btn btn-ghost btn-sm">Annulla</button>
+                <button type="button" id="btn-modal-ok" class="btn btn-crimson btn-sm">Conferma</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('DOMContentLoaded', () => {
+            // =========================================================
+            // 1. MAZZO 40 CARTE NAPOLETANE
+            // =========================================================
+            const SUITS = [
+                { id: 'denari', label: 'Denari', color: '#b87a14' },
+                { id: 'coppe', label: 'Coppe', color: '#c62828' },
+                { id: 'spade', label: 'Spade', color: '#1d4e89' },
+                { id: 'bastoni', label: 'Bastoni', color: '#2e6f40' }
+            ];
+            const VALUE_NAMES = {
+                1: 'Asso', 2: '2', 3: '3', 4: '4', 5: '5',
+                6: '6', 7: '7', 8: 'Fante', 9: 'Cavallo', 10: 'Re'
+            };
+
+            const FULL_DECK = [];
+            const CARD_INFO = {};
+            SUITS.forEach(s => {
+                for (let v = 1; v <= 10; v++) {
+                    const id = `${s.id}_${v}`;
+                    const card = {
+                        id, suit: s.id, suitLabel: s.label, suitColor: s.color,
+                        value: v, valueName: VALUE_NAMES[v],
+                        fullName: `${VALUE_NAMES[v]} di ${s.label}`
+                    };
+                    FULL_DECK.push(card);
+                    CARD_INFO[id] = card;
+                }
+            });
+
+            // =========================================================
+            // 2. LE 10 CARTELLE UFFICIALI (FOTO ASSO + 9 DA EXCEL)
+            // =========================================================
+            const BOARDS = [
+                {
+                    id: 1, centerId: 'denari_1',
+                    cards: [
+                        'denari_7', 'spade_7', 'bastoni_7', 'coppe_7', 'denari_4',
+                        'spade_4', 'bastoni_4', 'coppe_4', 'denari_9', 'spade_9',
+                        'bastoni_9', 'coppe_9', 'denari_1', 'denari_10', 'spade_10',
+                        'coppe_10', 'bastoni_10', 'denari_3', 'spade_3', 'bastoni_3',
+                        'coppe_3', 'bastoni_2', 'denari_6', 'spade_5', 'spade_2'
+                    ]
+                },
+                {
+                    id: 2, centerId: 'denari_2',
+                    cards: [
+                        'denari_10', 'spade_10', 'bastoni_10', 'coppe_10', 'denari_1',
+                        'spade_1', 'bastoni_1', 'coppe_1', 'denari_6', 'spade_6',
+                        'bastoni_6', 'coppe_6', 'denari_2', 'denari_9', 'spade_9',
+                        'bastoni_9', 'coppe_9', 'denari_7', 'spade_7', 'bastoni_7',
+                        'coppe_7', 'coppe_2', 'spade_3', 'spade_5', 'spade_8'
+                    ]
+                },
+                {
+                    id: 3, centerId: 'denari_3',
+                    cards: [
+                        'denari_6', 'spade_6', 'bastoni_6', 'coppe_6', 'denari_5',
+                        'spade_5', 'bastoni_5', 'coppe_5', 'denari_1', 'spade_1',
+                        'bastoni_1', 'coppe_1', 'denari_3', 'denari_8', 'spade_8',
+                        'denari_2', 'coppe_8', 'bastoni_8', 'spade_2', 'bastoni_2',
+                        'coppe_2', 'bastoni_3', 'bastoni_4', 'spade_7', 'coppe_9'
+                    ]
+                },
+                {
+                    id: 4, centerId: 'denari_4',
+                    cards: [
+                        'denari_5', 'spade_5', 'bastoni_5', 'coppe_5', 'denari_6',
+                        'spade_6', 'bastoni_6', 'coppe_6', 'denari_10', 'bastoni_10',
+                        'spade_10', 'coppe_10', 'denari_4', 'denari_7', 'spade_7',
+                        'bastoni_7', 'coppe_7', 'denari_1', 'spade_1', 'bastoni_1',
+                        'coppe_1', 'spade_2', 'bastoni_3', 'spade_4', 'coppe_8'
+                    ]
+                },
+                {
+                    id: 5, centerId: 'denari_5',
+                    cards: [
+                        'denari_9', 'spade_9', 'bastoni_9', 'coppe_9', 'denari_2',
+                        'spade_2', 'bastoni_2', 'coppe_2', 'denari_7', 'spade_7',
+                        'bastoni_7', 'coppe_7', 'denari_5', 'spade_1', 'denari_1',
+                        'bastoni_1', 'coppe_1', 'denari_10', 'spade_10', 'bastoni_10',
+                        'coppe_10', 'spade_3', 'bastoni_5', 'coppe_6', 'bastoni_8'
+                    ]
+                },
+                {
+                    id: 6, centerId: 'denari_6',
+                    cards: [
+                        'denari_8', 'spade_8', 'bastoni_8', 'coppe_8', 'denari_3',
+                        'spade_3', 'bastoni_3', 'coppe_3', 'denari_1', 'spade_6',
+                        'bastoni_4', 'spade_10', 'denari_6', 'denari_2', 'spade_2',
+                        'bastoni_2', 'coppe_2', 'denari_9', 'spade_9', 'bastoni_9',
+                        'coppe_9', 'spade_1', 'coppe_4', 'coppe_5', 'denari_7'
+                    ]
+                },
+                {
+                    id: 7, centerId: 'denari_7',
+                    cards: [
+                        'denari_1', 'spade_1', 'bastoni_1', 'coppe_1', 'denari_10',
+                        'spade_10', 'bastoni_10', 'coppe_10', 'denari_2', 'spade_2',
+                        'bastoni_2', 'coppe_2', 'denari_7', 'denari_3', 'spade_3',
+                        'bastoni_3', 'coppe_3', 'denari_4', 'spade_4', 'bastoni_4',
+                        'coppe_4', 'coppe_5', 'bastoni_6', 'coppe_7', 'spade_9'
+                    ]
+                },
+                {
+                    id: 8, centerId: 'denari_8',
+                    cards: [
+                        'denari_2', 'spade_2', 'bastoni_2', 'coppe_2', 'denari_9',
+                        'spade_9', 'bastoni_9', 'coppe_9', 'denari_3', 'spade_3',
+                        'bastoni_3', 'coppe_3', 'denari_8', 'spade_4', 'denari_4',
+                        'bastoni_4', 'coppe_4', 'denari_5', 'spade_5', 'bastoni_5',
+                        'coppe_5', 'spade_6', 'bastoni_7', 'coppe_8', 'bastoni_10'
+                    ]
+                },
+                {
+                    id: 9, centerId: 'denari_9',
+                    cards: [
+                        'spade_3', 'denari_3', 'bastoni_3', 'coppe_3', 'denari_8',
+                        'spade_8', 'bastoni_8', 'coppe_8', 'denari_4', 'spade_4',
+                        'bastoni_4', 'coppe_4', 'denari_9', 'denari_5', 'spade_5',
+                        'bastoni_5', 'coppe_5', 'denari_6', 'spade_6', 'bastoni_6',
+                        'coppe_6', 'coppe_1', 'spade_7', 'coppe_10', 'bastoni_9'
+                    ]
+                },
+                {
+                    id: 10, centerId: 'denari_10',
+                    cards: [
+                        'denari_4', 'spade_4', 'bastoni_4', 'coppe_4', 'denari_7',
+                        'spade_7', 'bastoni_7', 'coppe_7', 'denari_5', 'spade_5',
+                        'bastoni_5', 'coppe_5', 'denari_10', 'denari_6', 'spade_6',
+                        'bastoni_6', 'coppe_6', 'denari_8', 'spade_8', 'bastoni_8',
+                        'coppe_8', 'bastoni_1', 'coppe_3', 'spade_9', 'spade_10'
+                    ]
+                }
+            ];
+
+            const DIAGONAL_LINES = [
+                [0, 6, 12, 18, 24],
+                [4, 8, 12, 16, 20]
+            ];
+            const SINCO_LINES = [
+                [0, 1, 2, 3, 4],
+                [20, 21, 22, 23, 24],
+                [0, 5, 10, 15, 20],
+                [4, 9, 14, 19, 24]
+            ];
+
+            const PRIZE_LABELS = {
+                centro: 'Centro', poker: 'Poker', angolo: 'Angolo',
+                rombo: 'Rombo', diagonale: 'Diagonale', sinco: 'Sinco!'
+            };
+
+            // 12 Palette vivaci per le farfalline randomiche
+            const BUTTERFLY_PALETTES = [
+                ['#e11d48', '#fb7185', '#fef08a'],
+                ['#2563eb', '#60a5fa', '#e0f2fe'],
+                ['#16a34a', '#4ade80', '#fef9c3'],
+                ['#9333ea', '#c084fc', '#fae8ff'],
+                ['#ea580c', '#fb923c', '#ffedd5'],
+                ['#db2777', '#f472b6', '#fce7f3'],
+                ['#0d9488', '#2dd4bf', '#ccfbf1'],
+                ['#ca8a04', '#facc15', '#fefce8'],
+                ['#f43f5e', '#fda4af', '#fff1f2'],
+                ['#4f46e5', '#818cf8', '#e0e7ff'],
+                ['#65a30d', '#a3e635', '#ecfccb'],
+                ['#dc2626', '#f87171', '#fee2e2']
+            ];
+
+            // =========================================================
+            // 3. GRAFICA CARTE (IMG carte/ + FALLBACK SVG NAPOLETANO)
+            // =========================================================
+            function buildFallbackSVG(cardId) {
+                const c = CARD_INFO[cardId];
+                const sym = c.suit === 'denari'
+                    ? `<circle cx="60" cy="100" r="28" fill="#e5a924" stroke="#1c1612" stroke-width="3"/><circle cx="60" cy="100" r="14" fill="#c62828"/>`
+                    : c.suit === 'coppe'
+                        ? `<path d="M36 74 C36 104 46 114 60 114 C74 114 84 104 84 74 Z" fill="#e5a924" stroke="#1c1612" stroke-width="3"/><rect x="55" y="114" width="10" height="16" fill="#c62828" stroke="#1c1612" stroke-width="2"/><rect x="42" y="130" width="36" height="7" rx="3" fill="#e5a924" stroke="#1c1612" stroke-width="2"/>`
+                        : c.suit === 'spade'
+                            ? `<path d="M60 54 L70 70 L70 114 L50 114 L50 70 Z" fill="#1d56d1" stroke="#1c1612" stroke-width="3"/><ellipse cx="60" cy="118" rx="22" ry="9" fill="#f5c400" stroke="#1c1612" stroke-width="2.5"/><rect x="55" y="126" width="10" height="18" fill="#e5a924" stroke="#1c1612" stroke-width="2"/>`
+                            : `<rect x="49" y="58" width="22" height="86" rx="9" fill="#b07232" stroke="#1c1612" stroke-width="3"/><rect x="49" y="88" width="22" height="10" fill="#c62828"/><rect x="49" y="102" width="22" height="10" fill="#2e6f40"/>`;
+                const title = c.value >= 8 ? `<text x="60" y="176" text-anchor="middle" font-size="13" font-weight="800" fill="#1c1612">${c.valueName.toUpperCase()}</text>` : '';
+                return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 200">
+                    <rect width="120" height="200" fill="#faf3e0"/>
+                    <rect x="6" y="6" width="108" height="188" rx="6" fill="none" stroke="${c.suitColor}" stroke-width="2.5"/>
+                    <text x="15" y="29" font-size="20" font-weight="900" fill="#1c1612">${c.value}</text>
+                    <text x="105" y="186" text-anchor="end" font-size="20" font-weight="900" fill="#1c1612">${c.value}</text>
+                    ${sym}
+                    ${title}
+                </svg>`;
+            }
+
+            function createCardVisualHTML(cardId) {
+                const svgUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildFallbackSVG(cardId));
+                return `<div class="card-visual">
+                    <img src="carte/${cardId}.jpg" alt="${CARD_INFO[cardId].fullName}" loading="lazy"
+                         onerror="this.onerror=null; this.src='${svgUri}';">
+                </div>`;
+            }
+
+            function createButterflySVG(paletteIdx) {
+                const [c1, c2, c3] = BUTTERFLY_PALETTES[paletteIdx % BUTTERFLY_PALETTES.length];
+                return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M50 48 C34 16, 4 14, 10 46 C14 62, 34 62, 50 54 Z" fill="${c1}" stroke="#1c1612" stroke-width="3"/>
+                    <path d="M50 48 C66 16, 96 14, 90 46 C86 62, 66 62, 50 54 Z" fill="${c1}" stroke="#1c1612" stroke-width="3"/>
+                    <path d="M50 54 C30 58, 16 78, 28 88 C38 94, 48 78, 50 62 Z" fill="${c2}" stroke="#1c1612" stroke-width="3"/>
+                    <path d="M50 54 C70 58, 84 78, 72 88 C62 94, 52 78, 50 62 Z" fill="${c2}" stroke="#1c1612" stroke-width="3"/>
+                    <circle cx="28" cy="40" r="6" fill="${c3}"/>
+                    <circle cx="72" cy="40" r="6" fill="${c3}"/>
+                    <circle cx="34" cy="74" r="4" fill="${c3}"/>
+                    <circle cx="66" cy="74" r="4" fill="${c3}"/>
+                    <ellipse cx="50" cy="54" rx="4.5" ry="18" fill="#1c1612"/>
+                    <path d="M48 36 Q40 22 34 24 M52 36 Q60 22 66 24" fill="none" stroke="#1c1612" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>`;
+            }
+
+            // =========================================================
+            // 4. STATO APPLICAZIONE & MULTIPLAYER PEERJS
+            // =========================================================
+            const PEER_PREFIX = 'sinco-napoletano-room-';
+            const state = {
+                screen: 'lobby', // 'lobby' | 'boards' | 'game' | 'dealer'
+                playerName: '',
+                selectedBoardId: null,
+                marked: {},       // { [boardId]: { cells: number[], colors: {idx: palIdx}, achieved: string[] } }
+                drawnIds: [],
+                dealerView: 'order'
+            };
+
+            const mp = {
+                role: 'idle',     // 'idle' | 'host' | 'client'
+                status: 'idle',   // 'idle' | 'connecting' | 'connected'
+                hostMode: 'both', // 'both' | 'dealer-only' | 'player-only'
+                roomCode: '',
+                peer: null,
+                peerId: '',
+                hostConn: null,
+                clients: {},      // { [peerId]: { conn, name } }
+                roomState: {
+                    takenBoards: {}, // { [boardId]: { name, peerId } }
+                    prizes: { centro: null, poker: null, angolo: null, rombo: null, diagonale: null, sinco: null },
+                    playerCount: 0
+                }
+            };
+
+            let highlightedCells = new Set();
+            let highlightTimer = null;
+            let toastTimer = null;
+            let confirmCallback = null;
+
+            function getBoardData(boardId) {
+                if (!state.marked[boardId]) {
+                    state.marked[boardId] = { cells: [], colors: {}, achieved: [] };
+                }
+                return state.marked[boardId];
+            }
+
+            function getPokerGroups(board) {
+                const byVal = {};
+                board.cards.forEach((cid, idx) => {
+                    const v = CARD_INFO[cid].value;
+                    if (!byVal[v]) byVal[v] = [];
+                    byVal[v].push(idx);
+                });
+                return Object.values(byVal).filter(arr => arr.length === 4);
+            }
+
+            // =========================================================
+            // 5. UTILITÀ UI (TOAST, MODALE, COPIA LINK, CORIANDOLI)
+            // =========================================================
+            function showToast(msg, big) {
+                const el = document.getElementById('toast');
+                el.textContent = msg;
+                el.classList.toggle('big', Boolean(big));
+                el.classList.add('show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => el.classList.remove('show'), big ? 3800 : 2400);
+            }
+
+            function openConfirm(title, text, onOk) {
+                document.getElementById('modal-title').textContent = title;
+                document.getElementById('modal-text').textContent = text;
+                confirmCallback = onOk;
+                document.getElementById('modal-confirm').classList.remove('hidden');
+            }
+
+            function closeConfirm() {
+                document.getElementById('modal-confirm').classList.add('hidden');
+                confirmCallback = null;
+            }
+
+            function copyRoomLink() {
+                if (!mp.roomCode) return;
+                const base = window.location.href.split('?')[0].split('#')[0];
+                const url = `${base}?stanza=${mp.roomCode}`;
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = url;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'fixed';
+                    ta.style.left = '-9999px';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    showToast(`Link copiato! Codice: ${mp.roomCode}`, false);
+                } catch (e) {
+                    showToast(`Codice stanza: ${mp.roomCode}`, false);
+                }
+            }
+
+            function launchConfetti(count) {
+                const canvas = document.getElementById('confetti-canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                const colors = ['#f6dc8d', '#e11d48', '#22c55e', '#3b82f6', '#f97316', '#a855f7'];
+                const parts = Array.from({ length: count }, () => ({
+                    x: Math.random() * canvas.width,
+                    y: -20 - Math.random() * 140,
+                    w: 6 + Math.random() * 6,
+                    h: 8 + Math.random() * 8,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: 3 + Math.random() * 4,
+                    rot: Math.random() * 360,
+                    vr: (Math.random() - 0.5) * 10,
+                    col: colors[Math.floor(Math.random() * colors.length)]
+                }));
+                let frames = 0;
+                function step() {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    parts.forEach(p => {
+                        p.x += p.vx;
+                        p.y += p.vy;
+                        p.rot += p.vr;
+                        ctx.save();
+                        ctx.translate(p.x, p.y);
+                        ctx.rotate(p.rot * Math.PI / 180);
+                        ctx.fillStyle = p.col;
+                        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                        ctx.restore();
+                    });
+                    if (++frames < 110) requestAnimationFrame(step);
+                    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+                requestAnimationFrame(step);
+            }
+
+            // =========================================================
+            // 6. MOTORE MULTIPLAYER PEERJS
+            // =========================================================
+            function resetRoomState() {
+                mp.roomState = {
+                    takenBoards: {},
+                    prizes: { centro: null, poker: null, angolo: null, rombo: null, diagonale: null, sinco: null },
+                    playerCount: 0
+                };
+            }
+
+            function broadcastRoomState(eventObj) {
+                if (mp.role !== 'host') return;
+                const active = Object.values(mp.clients).filter(c => c && c.conn && c.conn.open);
+                mp.roomState.playerCount = active.length;
+                const payload = { type: 'STATE_SYNC', roomState: mp.roomState, event: eventObj || null };
+                active.forEach(c => {
+                    try { c.conn.send(payload); } catch (e) {}
+                });
+                syncUI();
+            }
+
+            function handleHostMessage(peerId, data) {
+                if (mp.role !== 'host' || !data || typeof data !== 'object') return;
+                const client = mp.clients[peerId];
+                if (!client) return;
+
+                if (data.type === 'HELLO') {
+                    client.name = String(data.name || 'Giocatore').trim().slice(0, 16) || 'Giocatore';
+                    broadcastRoomState();
+                } else if (data.type === 'CLAIM_BOARD') {
+                    const bid = Number(data.boardId);
+                    const existing = mp.roomState.takenBoards[bid];
+                    if (existing && existing.peerId !== peerId) {
+                        if (client.conn.open) client.conn.send({ type: 'BOARD_DENIED', owner: existing.name });
+                        return;
+                    }
+                    Object.keys(mp.roomState.takenBoards).forEach(k => {
+                        if (mp.roomState.takenBoards[k].peerId === peerId) delete mp.roomState.takenBoards[k];
+                    });
+                    mp.roomState.takenBoards[bid] = { name: client.name, peerId };
+                    if (client.conn.open) client.conn.send({ type: 'BOARD_GRANTED', boardId: bid });
+                    broadcastRoomState();
+                } else if (data.type === 'RELEASE_BOARD') {
+                    Object.keys(mp.roomState.takenBoards).forEach(k => {
+                        if (mp.roomState.takenBoards[k].peerId === peerId) delete mp.roomState.takenBoards[k];
+                    });
+                    broadcastRoomState();
+                } else if (data.type === 'CLAIM_PRIZE') {
+                    const key = data.prize;
+                    if (!PRIZE_LABELS[key]) return;
+                    if (!mp.roomState.prizes[key]) {
+                        mp.roomState.prizes[key] = client.name;
+                        const msg = `🏆 ${client.name} ha fatto ${PRIZE_LABELS[key].toUpperCase()}!`;
+                        showToast(msg, key === 'sinco');
+                        launchConfetti(key === 'sinco' ? 140 : 60);
+                        broadcastRoomState({ kind: 'PRIZE_WON', prize: key, msg });
+                    } else {
+                        broadcastRoomState();
+                    }
+                }
+            }
+
+            function createRoom(retry = 0) {
+                if (typeof window.Peer === 'undefined') {
+                    showToast('PeerJS non caricato: verifica la connessione', false);
+                    return;
+                }
+                leaveRoom(true);
+                resetRoomState();
+
+                const rawName = document.getElementById('input-name').value.trim();
+                state.playerName = rawName ? rawName.slice(0, 16) : 'Mazziere';
+
+                const code = String(Math.floor(1000 + Math.random() * 9000));
+                mp.role = 'host';
+                mp.status = 'connecting';
+                mp.roomCode = code;
+                syncUI();
+
+                try {
+                    const peer = new window.Peer(PEER_PREFIX + code, { debug: 0 });
+                    mp.peer = peer;
+
+                    peer.on('open', id => {
+                        mp.peerId = id;
+                        mp.status = 'connected';
+                        showToast(`Stanza ${code} pronta!`, false);
+                        syncUI();
+                    });
+
+                    peer.on('connection', conn => {
+                        conn.on('open', () => {
+                            mp.clients[conn.peer] = { conn, name: 'Giocatore' };
+                            broadcastRoomState();
+                        });
+                        conn.on('data', data => handleHostMessage(conn.peer, data));
+                        conn.on('close', () => {
+                            Object.keys(mp.roomState.takenBoards).forEach(k => {
+                                if (mp.roomState.takenBoards[k].peerId === conn.peer) delete mp.roomState.takenBoards[k];
+                            });
+                            delete mp.clients[conn.peer];
+                            broadcastRoomState();
+                        });
+                        conn.on('error', () => {
+                            delete mp.clients[conn.peer];
+                            broadcastRoomState();
+                        });
+                    });
+
+                    peer.on('error', err => {
+                        if (err && err.type === 'unavailable-id' && retry < 5) {
+                            createRoom(retry + 1);
+                        } else {
+                            showToast('Errore creazione stanza: riprova', false);
+                            leaveRoom(true);
+                        }
+                    });
+                } catch (e) {
+                    showToast('Errore PeerJS', false);
+                    leaveRoom(true);
+                }
+            }
+
+            function joinRoom() {
+                if (typeof window.Peer === 'undefined') {
+                    showToast('PeerJS non caricato: verifica la connessione', false);
+                    return;
+                }
+                const code = document.getElementById('input-code').value.replace(/\D/g, '').slice(0, 4);
+                const name = document.getElementById('input-name').value.trim().slice(0, 16) || 'Giocatore';
+                if (code.length !== 4) {
+                    showToast('Inserisci un codice stanza di 4 cifre', false);
+                    return;
+                }
+
+                leaveRoom(true);
+                resetRoomState();
+                state.playerName = name;
+                mp.role = 'client';
+                mp.status = 'connecting';
+                mp.roomCode = code;
+                showToast(`Connessione a ${code}...`, false);
+
+                try {
+                    const peer = new window.Peer(undefined, { debug: 0 });
+                    mp.peer = peer;
+
+                    peer.on('open', id => {
+                        mp.peerId = id;
+                        const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+                        mp.hostConn = conn;
+
+                        conn.on('open', () => {
+                            mp.status = 'connected';
+                            conn.send({ type: 'HELLO', name: state.playerName });
+                            showToast(`Entrato nella stanza ${code}!`, false);
+                            showScreen('boards');
+                        });
+
+                        conn.on('data', data => {
+                            if (!data || typeof data !== 'object') return;
+                            if (data.type === 'STATE_SYNC') {
+                                mp.roomState = data.roomState || mp.roomState;
+                                if (data.event && data.event.kind === 'PRIZE_WON') {
+                                    const isSinco = data.event.prize === 'sinco';
+                                    showToast(data.event.msg, isSinco);
+                                    launchConfetti(isSinco ? 140 : 50);
+                                } else if (data.event && data.event.kind === 'NEW_ROUND') {
+                                    showToast('Nuova partita avviata dal Mazziere!', false);
+                                }
+                                syncUI();
+                            } else if (data.type === 'BOARD_GRANTED') {
+                                state.selectedBoardId = data.boardId;
+                                highlightedCells.clear();
+                                showScreen('game');
+                            } else if (data.type === 'BOARD_DENIED') {
+                                showToast(`Cartella già presa da ${data.owner}`, false);
+                                renderBoards();
+                            }
+                        });
+
+                        conn.on('close', () => {
+                            showToast('Il Mazziere ha chiuso la stanza', false);
+                            leaveRoom(true);
+                            showScreen('lobby');
+                        });
+
+                        conn.on('error', () => {
+                            showToast('Errore di connessione', false);
+                            leaveRoom(true);
+                            showScreen('lobby');
+                        });
+                    });
+
+                    peer.on('error', () => {
+                        showToast(`Stanza ${code} non trovata`, false);
+                        leaveRoom(true);
+                    });
+                } catch (e) {
+                    showToast('Errore di connessione', false);
+                    leaveRoom(true);
+                }
+            }
+
+            function leaveRoom(silent) {
+                try {
+                    if (mp.role === 'client' && mp.hostConn && mp.hostConn.open) {
+                        mp.hostConn.send({ type: 'RELEASE_BOARD' });
+                        mp.hostConn.close();
+                    }
+                    if (mp.role === 'host') {
+                        Object.values(mp.clients).forEach(c => {
+                            try { if (c.conn) c.conn.close(); } catch (e) {}
+                        });
+                    }
+                    if (mp.peer) mp.peer.destroy();
+                } catch (e) {}
+
+                mp.role = 'idle';
+                mp.status = 'idle';
+                mp.roomCode = '';
+                mp.peer = null;
+                mp.peerId = '';
+                mp.hostConn = null;
+                mp.clients = {};
+                state.selectedBoardId = null;
+                resetRoomState();
+                syncUI();
+                if (!silent) showToast('Sei uscito dalla stanza', false);
+            }
+
+            // =========================================================
+            // 7. NAVIGAZIONE & RENDERING SCHERMATE
+            // =========================================================
+            function closeDropdown() {
+                document.getElementById('dropdown-panel').classList.add('hidden');
+            }
+
+            function showScreen(name) {
+                state.screen = name;
+                closeDropdown();
+                ['lobby', 'boards', 'game', 'dealer'].forEach(s => {
+                    document.getElementById(`screen-${s}`).classList.toggle('hidden', s !== name);
+                });
+                syncUI();
+            }
+
+            function syncUI() {
+                const isHost = mp.role === 'host';
+                const n = mp.roomState.playerCount || 0;
+
+                // Lobby
+                document.getElementById('lobby-setup').classList.toggle('hidden', isHost);
+                document.getElementById('lobby-host').classList.toggle('hidden', !isHost);
+                if (isHost) {
+                    document.getElementById('host-dot').classList.toggle('connecting', mp.status === 'connecting');
+                    document.getElementById('host-room-code').textContent = mp.roomCode || '----';
+                    document.getElementById('host-status-text').textContent = mp.status === 'connecting'
+                        ? 'Creazione stanza...'
+                        : `Stanza Attiva • ${n} ${n === 1 ? 'giocatore connesso' : 'giocatori connessi'}`;
+                }
+
+                // Scelta Cartelle
+                if (state.screen === 'boards') {
+                    document.getElementById('boards-dot').classList.toggle('connecting', mp.status === 'connecting');
+                    document.getElementById('boards-status').textContent = isHost
+                        ? `Stanza ${mp.roomCode} • Mazziere (${n} ${n === 1 ? 'giocatore' : 'giocatori'})`
+                        : `Stanza ${mp.roomCode} • ${state.playerName}`;
+                    document.getElementById('btn-boards-copy').classList.toggle('hidden', !isHost);
+                    document.getElementById('btn-boards-role').classList.toggle('hidden', !isHost);
+                    renderBoards();
+                }
+
+                // Schermata Gioco
+                if (state.screen === 'game') {
+                    document.getElementById('dd-room-banner').textContent = isHost
+                        ? `Stanza ${mp.roomCode} • Mazziere (${n} online)`
+                        : `Stanza ${mp.roomCode} • ${state.playerName}`;
+                    document.getElementById('btn-dd-dealer').classList.toggle('hidden', !isHost);
+                    document.getElementById('btn-dd-qd').classList.toggle('hidden', !isHost);
+                    document.getElementById('btn-dd-copy').classList.toggle('hidden', !isHost);
+                    document.getElementById('btn-dd-qd').textContent = mp.hostMode === 'both'
+                        ? '🃏 Estrazione Rapida: ON'
+                        : '🃏 Estrazione Rapida: OFF';
+                    document.getElementById('btn-dd-leave').textContent = isHost ? '🚪 Chiudi Stanza' : '🚪 Esci dalla Stanza';
+
+                    const showQd = isHost && mp.hostMode === 'both';
+                    document.getElementById('quick-draw-bar').classList.toggle('hidden', !showQd);
+                    if (showQd) {
+                        const last = state.drawnIds[state.drawnIds.length - 1];
+                        document.getElementById('qd-last').textContent = last
+                            ? `${CARD_INFO[last].fullName} (${state.drawnIds.length}/40)`
+                            : '0 / 40';
+                    }
+                    renderGame();
+                }
+
+                // Schermata Mazziere
+                if (state.screen === 'dealer') {
+                    document.getElementById('dealer-dot').classList.toggle('connecting', mp.status === 'connecting');
+                    document.getElementById('dealer-room-label').textContent = `Stanza: ${mp.roomCode}`;
+                    document.getElementById('dealer-players-label').textContent = `${n} ${n === 1 ? 'giocatore' : 'giocatori'}`;
+                    document.getElementById('dealer-prizes-row').innerHTML = Object.keys(PRIZE_LABELS).map(k => {
+                        const w = mp.roomState.prizes[k];
+                        return `<span class="dealer-prize-chip${w ? ' won' : ''}">${w ? `✓ ${PRIZE_LABELS[k]}: ${w}` : PRIZE_LABELS[k]}</span>`;
+                    }).join('');
+                    renderDealer();
+                }
+            }
+
+            function renderBoards() {
+                const grid = document.getElementById('boards-grid');
+                grid.innerHTML = '';
+
+                BOARDS.forEach(board => {
+                    const owner = mp.roomState.takenBoards[board.id];
+                    const isMine = Boolean(owner && owner.peerId === mp.peerId);
+                    const isTaken = Boolean(owner && !isMine);
+
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'board-btn' + (isTaken ? ' is-taken' : '') + (isMine ? ' is-mine' : '');
+                    btn.disabled = isTaken;
+
+                    const badge = isTaken
+                        ? `<div class="owner-badge">Presa da ${owner.name}</div>`
+                        : isMine
+                            ? `<div class="owner-badge mine">Tua cartella</div>`
+                            : '';
+
+                    btn.innerHTML = `
+                        <div class="board-thumb">${createCardVisualHTML(board.centerId)}</div>
+                        <div class="board-name">${CARD_INFO[board.centerId].fullName}</div>
+                        ${badge}
+                    `;
+
+                    btn.addEventListener('click', () => {
+                        if (isTaken) return;
+                        if (mp.role === 'client' && mp.hostConn && mp.hostConn.open) {
+                            mp.hostConn.send({ type: 'CLAIM_BOARD', boardId: board.id });
+                            return;
+                        }
+                        if (mp.role === 'host') {
+                            Object.keys(mp.roomState.takenBoards).forEach(k => {
+                                if (mp.roomState.takenBoards[k].peerId === mp.peerId) delete mp.roomState.takenBoards[k];
+                            });
+                            mp.roomState.takenBoards[board.id] = { name: state.playerName || 'Mazziere', peerId: mp.peerId };
+                            state.selectedBoardId = board.id;
+                            highlightedCells.clear();
+                            broadcastRoomState();
+                            showScreen('game');
+                        }
+                    });
+                    grid.appendChild(btn);
+                });
+            }
+
+            function renderGame() {
+                const board = BOARDS.find(b => b.id === state.selectedBoardId);
+                if (!board) {
+                    showScreen('boards');
+                    return;
+                }
+                const bData = getBoardData(board.id);
+                const markedSet = new Set(bData.cells);
+
+                document.getElementById('dd-board-title').textContent = `Centro: ${CARD_INFO[board.centerId].fullName}`;
+                document.getElementById('dd-count').textContent = `${bData.cells.length} / 25`;
+
+                const grid = document.getElementById('sinco-grid');
+                grid.innerHTML = '';
+
+                board.cards.forEach((cid, idx) => {
+                    const isMarked = markedSet.has(idx);
+                    const cell = document.createElement('button');
+                    cell.type = 'button';
+                    cell.className = 'card-cell'
+                        + (idx === 12 ? ' is-center' : '')
+                        + (isMarked ? ' is-marked' : '')
+                        + (highlightedCells.has(idx) ? ' is-highlighted' : '');
+
+                    cell.innerHTML = createCardVisualHTML(cid)
+                        + (isMarked ? `<div class="butterfly-wrap">${createButterflySVG(bData.colors[idx] || 0)}</div>` : '');
+
+                    cell.addEventListener('click', () => toggleCell(board, idx));
+                    grid.appendChild(cell);
+                });
+
+                evaluatePrizes(board, false);
+            }
+
+            function toggleCell(board, idx) {
+                const bData = getBoardData(board.id);
+                const pos = bData.cells.indexOf(idx);
+                if (pos === -1) {
+                    bData.cells.push(idx);
+                    bData.colors[idx] = Math.floor(Math.random() * BUTTERFLY_PALETTES.length);
+                } else {
+                    bData.cells.splice(pos, 1);
+                    delete bData.colors[idx];
+                }
+                renderGame();
+                evaluatePrizes(board, true);
+            }
+
+            function evaluatePrizes(board, celebrate) {
+                const bData = getBoardData(board.id);
+                const m = new Set(bData.cells);
+                const pokerGroups = getPokerGroups(board);
+
+                const localStatus = {
+                    centro: m.has(12),
+                    poker: pokerGroups.some(g => g.every(i => m.has(i))),
+                    angolo: [0, 4, 20, 24].every(i => m.has(i)),
+                    rombo: [7, 11, 13, 17].every(i => m.has(i)),
+                    diagonale: DIAGONAL_LINES.some(line => line.every(i => m.has(i))),
+                    sinco: SINCO_LINES.some(line => line.every(i => m.has(i)))
+                };
+
+                let wonCount = 0;
+                Object.keys(localStatus).forEach(key => {
+                    const pill = document.querySelector(`.prize-pill[data-prize="${key}"]`);
+                    const globalWinner = mp.roomState.prizes[key];
+
+                    if (localStatus[key]) {
+                        wonCount++;
+                        if (pill) {
+                            pill.classList.remove('taken-other');
+                            pill.classList.add('won');
+                            pill.innerHTML = `✓ ${PRIZE_LABELS[key]}${globalWinner ? `<span class="prize-sub">${globalWinner}</span>` : ''}`;
+                        }
+                        if (celebrate && !bData.achieved.includes(key)) {
+                            bData.achieved.push(key);
+                            if (!globalWinner) {
+                                if (mp.role === 'client' && mp.hostConn && mp.hostConn.open) {
+                                    mp.hostConn.send({ type: 'CLAIM_PRIZE', prize: key });
+                                } else if (mp.role === 'host') {
+                                    const myName = state.playerName || 'Mazziere';
+                                    mp.roomState.prizes[key] = myName;
+                                    const msg = `🏆 ${myName} ha fatto ${PRIZE_LABELS[key].toUpperCase()}!`;
+                                    showToast(msg, key === 'sinco');
+                                    launchConfetti(key === 'sinco' ? 140 : 60);
+                                    broadcastRoomState({ kind: 'PRIZE_WON', prize: key, msg });
+                                }
+                            } else {
+                                showToast(`${PRIZE_LABELS[key]} già vinto da ${globalWinner}`, false);
+                            }
+                        }
+                    } else {
+                        if (pill) {
+                            pill.classList.remove('won');
+                            if (globalWinner) {
+                                pill.classList.add('taken-other');
+                                pill.innerHTML = `${PRIZE_LABELS[key]}<span class="prize-sub">${globalWinner}</span>`;
+                            } else {
+                                pill.classList.remove('taken-other');
+                                pill.textContent = PRIZE_LABELS[key];
+                            }
+                        }
+                        const i = bData.achieved.indexOf(key);
+                        if (i !== -1) bData.achieved.splice(i, 1);
+                    }
+                });
+
+                const badge = document.getElementById('fab-badge');
+                badge.textContent = String(wonCount);
+                badge.classList.toggle('hidden', wonCount === 0);
+            }
+
+            function highlightPrize(key) {
+                const board = BOARDS.find(b => b.id === state.selectedBoardId);
+                if (!board) return;
+                highlightedCells.clear();
+                let cells = [];
+                if (key === 'centro') cells = [12];
+                else if (key === 'poker') cells = getPokerGroups(board)[0] || [0, 1, 2, 3];
+                else if (key === 'angolo') cells = [0, 4, 20, 24];
+                else if (key === 'rombo') cells = [7, 11, 13, 17];
+                else if (key === 'diagonale') cells = DIAGONAL_LINES.flat();
+                else if (key === 'sinco') cells = SINCO_LINES.flat();
+                cells.forEach(i => highlightedCells.add(i));
+                closeDropdown();
+                renderGame();
+                clearTimeout(highlightTimer);
+                highlightTimer = setTimeout(() => {
+                    highlightedCells.clear();
+                    if (state.screen === 'game') renderGame();
+                }, 2400);
+            }
+
+            // =========================================================
+            // 8. FUNZIONI MAZZIERE (ESTRAZIONE & TABELLONE)
+            // =========================================================
+            function drawNextCard(showBanner) {
+                const remaining = FULL_DECK.map(c => c.id).filter(id => !state.drawnIds.includes(id));
+                if (remaining.length === 0) {
+                    showToast('Tutte le 40 carte sono state estratte!', false);
+                    return;
+                }
+                const picked = remaining[Math.floor(Math.random() * remaining.length)];
+                state.drawnIds.push(picked);
+                if (showBanner) {
+                    showToast(`🃏 ${CARD_INFO[picked].fullName} (${state.drawnIds.length}/40)`, false);
+                }
+                syncUI();
+            }
+
+            function renderDealer() {
+                const count = state.drawnIds.length;
+                document.getElementById('dealer-counter').textContent = `${count} / 40`;
+
+                const box = document.getElementById('last-card-box');
+                const nameEl = document.getElementById('last-card-name');
+                const lastId = state.drawnIds[count - 1];
+                if (lastId) {
+                    box.classList.add('has-card');
+                    box.innerHTML = createCardVisualHTML(lastId);
+                    nameEl.textContent = CARD_INFO[lastId].fullName;
+                } else {
+                    box.classList.remove('has-card');
+                    box.textContent = 'Premi Estrai per iniziare';
+                    nameEl.textContent = '';
+                }
+
+                document.getElementById('btn-view-order').className = state.dealerView === 'order' ? 'btn btn-gold btn-sm' : 'btn btn-ghost btn-sm';
+                document.getElementById('btn-view-suit').className = state.dealerView === 'suit' ? 'btn btn-gold btn-sm' : 'btn btn-ghost btn-sm';
+
+                const hist = document.getElementById('dealer-history-grid');
+                hist.innerHTML = '';
+                const drawnSet = new Set(state.drawnIds);
+                const list = state.dealerView === 'order'
+                    ? [...state.drawnIds].reverse()
+                    : FULL_DECK.map(c => c.id);
+
+                list.forEach(cid => {
+                    const div = document.createElement('div');
+                    div.className = 'mini-card' + (drawnSet.has(cid) ? ' drawn' : '');
+                    div.innerHTML = createCardVisualHTML(cid);
+                    hist.appendChild(div);
+                });
+            }
+
+            // =========================================================
+            // 9. EVENT LISTENERS
+            // =========================================================
+            document.getElementById('btn-create-room').addEventListener('click', () => createRoom(0));
+            document.getElementById('btn-join-room').addEventListener('click', joinRoom);
+            document.getElementById('btn-host-copy').addEventListener('click', copyRoomLink);
+            document.getElementById('btn-host-close').addEventListener('click', () => {
+                openConfirm('Chiudi Stanza', 'Vuoi chiudere la stanza live per tutti i giocatori?', () => leaveRoom(false));
+            });
+
+            // 3 Ruoli Host
+            document.getElementById('btn-role-both').addEventListener('click', () => {
+                mp.hostMode = 'both';
+                showScreen('boards');
+            });
+            document.getElementById('btn-role-dealer').addEventListener('click', () => {
+                mp.hostMode = 'dealer-only';
+                showScreen('dealer');
+            });
+            document.getElementById('btn-role-player').addEventListener('click', () => {
+                mp.hostMode = 'player-only';
+                showScreen('boards');
+            });
+
+            // Schermata Cartelle
+            document.getElementById('btn-boards-copy').addEventListener('click', copyRoomLink);
+            document.getElementById('btn-boards-role').addEventListener('click', () => showScreen('lobby'));
+            document.getElementById('btn-boards-leave').addEventListener('click', () => {
+                if (mp.role === 'host') {
+                    openConfirm('Chiudi Stanza', 'Vuoi chiudere la stanza per tutti?', () => {
+                        leaveRoom(false);
+                        showScreen('lobby');
+                    });
+                } else {
+                    leaveRoom(false);
+                    showScreen('lobby');
+                }
+            });
+
+            // Menu a tendina in gioco
+            document.getElementById('btn-fab-menu').addEventListener('click', e => {
+                e.stopPropagation();
+                document.getElementById('dropdown-panel').classList.toggle('hidden');
+            });
+            document.addEventListener('click', e => {
+                if (!e.target.closest('.fab-menu-wrap')) closeDropdown();
+            });
+
+            document.querySelectorAll('.prize-pill').forEach(btn => {
+                btn.addEventListener('click', () => highlightPrize(btn.dataset.prize));
+            });
+
+            document.getElementById('btn-dd-reset').addEventListener('click', () => {
+                closeDropdown();
+                openConfirm('Resetta Cartella', 'Vuoi togliere tutte le farfalline da questa cartella?', () => {
+                    if (state.selectedBoardId != null) {
+                        state.marked[state.selectedBoardId] = { cells: [], colors: {}, achieved: [] };
+                        renderGame();
+                    }
+                });
+            });
+
+            document.getElementById('btn-dd-back').addEventListener('click', () => {
+                if (mp.role === 'client' && mp.hostConn && mp.hostConn.open) {
+                    mp.hostConn.send({ type: 'RELEASE_BOARD' });
+                } else if (mp.role === 'host') {
+                    Object.keys(mp.roomState.takenBoards).forEach(k => {
+                        if (mp.roomState.takenBoards[k].peerId === mp.peerId) delete mp.roomState.takenBoards[k];
+                    });
+                    broadcastRoomState();
+                }
+                state.selectedBoardId = null;
+                showScreen('boards');
+            });
+
+            document.getElementById('btn-dd-dealer').addEventListener('click', () => showScreen('dealer'));
+            document.getElementById('btn-dd-qd').addEventListener('click', () => {
+                mp.hostMode = mp.hostMode === 'both' ? 'player-only' : 'both';
+                closeDropdown();
+                syncUI();
+            });
+            document.getElementById('btn-dd-copy').addEventListener('click', () => {
+                copyRoomLink();
+                closeDropdown();
+            });
+            document.getElementById('btn-dd-leave').addEventListener('click', () => {
+                closeDropdown();
+                if (mp.role === 'host') {
+                    openConfirm('Chiudi Stanza', 'Vuoi chiudere la stanza per tutti?', () => {
+                        leaveRoom(false);
+                        showScreen('lobby');
+                    });
+                } else {
+                    leaveRoom(false);
+                    showScreen('lobby');
+                }
+            });
+
+            document.getElementById('btn-qd-draw').addEventListener('click', () => drawNextCard(true));
+
+            // Mazziere
+            document.getElementById('btn-dealer-play').addEventListener('click', () => {
+                if (mp.hostMode === 'dealer-only') mp.hostMode = 'both';
+                showScreen('boards');
+            });
+            document.getElementById('btn-dealer-copy').addEventListener('click', copyRoomLink);
+            document.getElementById('btn-dealer-close').addEventListener('click', () => {
+                openConfirm('Chiudi Stanza', 'Vuoi chiudere la stanza per tutti?', () => {
+                    leaveRoom(false);
+                    showScreen('lobby');
+                });
+            });
+            document.getElementById('btn-draw-card').addEventListener('click', () => drawNextCard(false));
+            document.getElementById('btn-undo-card').addEventListener('click', () => {
+                if (state.drawnIds.length > 0) {
+                    state.drawnIds.pop();
+                    syncUI();
+                }
+            });
+            document.getElementById('btn-new-round').addEventListener('click', () => {
+                openConfirm('Nuova Partita', 'Vuoi azzerare le carte estratte e i premi della stanza?', () => {
+                    state.drawnIds = [];
+                    mp.roomState.prizes = { centro: null, poker: null, angolo: null, rombo: null, diagonale: null, sinco: null };
+                    broadcastRoomState({ kind: 'NEW_ROUND' });
+                    syncUI();
+                });
+            });
+            document.getElementById('btn-view-order').addEventListener('click', () => {
+                state.dealerView = 'order';
+                renderDealer();
+            });
+            document.getElementById('btn-view-suit').addEventListener('click', () => {
+                state.dealerView = 'suit';
+                renderDealer();
+            });
+
+            // Modale
+            document.getElementById('btn-modal-cancel').addEventListener('click', closeConfirm);
+            document.getElementById('btn-modal-ok').addEventListener('click', () => {
+                const fn = confirmCallback;
+                closeConfirm();
+                if (fn) fn();
+            });
+            document.getElementById('modal-confirm').addEventListener('click', e => {
+                if (e.target.id === 'modal-confirm') closeConfirm();
+            });
+
+            // Auto-compilazione codice da link (?stanza=1234)
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const code = (params.get('stanza') || '').replace(/\D/g, '').slice(0, 4);
+                if (code.length === 4) {
+                    document.getElementById('input-code').value = code;
+                    showToast(`Codice stanza ${code} pronto! Scrivi il tuo nome ed entra.`, false);
+                }
+            } catch (e) {}
+
+            showScreen('lobby');
+        });
+    </script>
+</body>
+</html>
