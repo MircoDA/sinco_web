@@ -188,13 +188,14 @@
 
         .boards-grid {
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 10px;
         }
 
         @media (min-width: 640px) {
             .boards-grid {
-                gap: 16px;
+                grid-template-columns: repeat(5, minmax(0, 1fr));
+                gap: 14px;
             }
         }
 
@@ -817,7 +818,7 @@
     <div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>
 
     <!-- =========================================================
-         SCHERMATA 1: HOME (SCELTA DELLE 9 CARTELLE)
+         SCHERMATA 1: HOME (SCELTA DELLE 10 CARTELLE)
          ========================================================= -->
     <main id="screen-home" class="home-shell">
         <header class="home-header">
@@ -923,7 +924,7 @@
             // =========================================================
             // 1. STORAGE SICURO CON FALLBACK IN MEMORIA
             // =========================================================
-            const STORAGE_KEY = 'sinco_excel_v1';
+            const STORAGE_KEY = 'sinco_10_boards_v1';
             let memoryStore = null;
 
             function loadStore() {
@@ -979,25 +980,30 @@
                 }
             });
 
-            // 9 Cartelle esatte dal file Excel cartelle_sinco.xlsx (ordinate per Centro: 2 -> Re di Denari)
+            // 10 Cartelle ufficiali complete (ordinate per Centro: Asso -> Re di Denari)
             const BOARDS = [
                 {
                     id: 1,
+                    centerId: 'denari_1',
+                    cards: ['denari_7','spade_7','bastoni_7','coppe_7','denari_4','spade_4','bastoni_4','coppe_4','denari_9','spade_9','bastoni_9','coppe_9','denari_1','denari_10','spade_10','coppe_10','bastoni_10','denari_3','spade_3','bastoni_3','coppe_3','bastoni_2','denari_6','spade_5','spade_2']
+                },
+                {
+                    id: 2,
                     centerId: 'denari_2',
                     cards: ['denari_10','spade_10','bastoni_10','coppe_10','denari_1','spade_1','bastoni_1','coppe_1','denari_6','spade_6','bastoni_6','coppe_6','denari_2','denari_9','spade_9','bastoni_9','coppe_9','denari_7','spade_7','bastoni_7','coppe_7','coppe_2','spade_3','spade_5','spade_8']
                 },
                 {
-                    id: 4,
+                    id: 3,
                     centerId: 'denari_3',
                     cards: ['denari_6','spade_6','bastoni_6','coppe_6','denari_5','spade_5','bastoni_5','coppe_5','denari_1','spade_1','bastoni_1','coppe_1','denari_3','denari_8','spade_8','denari_2','coppe_8','bastoni_8','spade_2','bastoni_2','coppe_2','bastoni_3','bastoni_4','spade_7','coppe_9']
                 },
                 {
-                    id: 2,
+                    id: 4,
                     centerId: 'denari_4',
                     cards: ['denari_5','spade_5','bastoni_5','coppe_5','denari_6','spade_6','bastoni_6','coppe_6','denari_10','bastoni_10','spade_10','coppe_10','denari_4','denari_7','spade_7','bastoni_7','coppe_7','denari_1','spade_1','bastoni_1','coppe_1','spade_2','bastoni_3','spade_4','coppe_8']
                 },
                 {
-                    id: 8,
+                    id: 5,
                     centerId: 'denari_5',
                     cards: ['denari_9','spade_9','bastoni_9','coppe_9','denari_2','spade_2','bastoni_2','coppe_2','denari_7','spade_7','bastoni_7','coppe_7','denari_5','spade_1','denari_1','bastoni_1','coppe_1','denari_10','spade_10','bastoni_10','coppe_10','spade_3','bastoni_5','coppe_6','bastoni_8']
                 },
@@ -1007,22 +1013,22 @@
                     cards: ['denari_8','spade_8','bastoni_8','coppe_8','denari_3','spade_3','bastoni_3','coppe_3','denari_1','spade_6','bastoni_4','spade_10','denari_6','denari_2','spade_2','bastoni_2','coppe_2','denari_9','spade_9','bastoni_9','coppe_9','spade_1','coppe_4','coppe_5','denari_7']
                 },
                 {
-                    id: 5,
+                    id: 7,
                     centerId: 'denari_7',
                     cards: ['denari_1','spade_1','bastoni_1','coppe_1','denari_10','spade_10','bastoni_10','coppe_10','denari_2','spade_2','bastoni_2','coppe_2','denari_7','denari_3','spade_3','bastoni_3','coppe_3','denari_4','spade_4','bastoni_4','coppe_4','coppe_5','bastoni_6','coppe_7','spade_9']
                 },
                 {
-                    id: 7,
+                    id: 8,
                     centerId: 'denari_8',
                     cards: ['denari_2','spade_2','bastoni_2','coppe_2','denari_9','spade_9','bastoni_9','coppe_9','denari_3','spade_3','bastoni_3','coppe_3','denari_8','spade_4','denari_4','bastoni_4','coppe_4','denari_5','spade_5','bastoni_5','coppe_5','spade_6','bastoni_7','coppe_8','bastoni_10']
                 },
                 {
-                    id: 3,
+                    id: 9,
                     centerId: 'denari_9',
                     cards: ['spade_3','denari_3','bastoni_3','coppe_3','denari_8','spade_8','bastoni_8','coppe_8','denari_4','spade_4','bastoni_4','coppe_4','denari_9','denari_5','spade_5','bastoni_5','coppe_5','denari_6','spade_6','bastoni_6','coppe_6','coppe_1','spade_7','coppe_10','bastoni_9']
                 },
                 {
-                    id: 9,
+                    id: 10,
                     centerId: 'denari_10',
                     cards: ['denari_4','spade_4','bastoni_4','coppe_4','denari_7','spade_7','bastoni_7','coppe_7','denari_5','spade_5','bastoni_5','coppe_5','denari_10','denari_6','spade_6','bastoni_6','coppe_6','denari_8','spade_8','bastoni_8','coppe_8','bastoni_1','coppe_3','spade_9','spade_10']
                 }
