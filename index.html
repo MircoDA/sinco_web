@@ -857,6 +857,7 @@
                     <button type="button" class="prize-pill" data-prize="poker">Poker</button>
                     <button type="button" class="prize-pill" data-prize="angolo">Angolo</button>
                     <button type="button" class="prize-pill" data-prize="rombo">Rombo</button>
+                    <button type="button" class="prize-pill" data-prize="diagonale">Diagonale</button>
                     <button type="button" class="prize-pill" data-prize="sinco">Sinco!</button>
                 </div>
 
@@ -1031,16 +1032,16 @@
                     id: 10,
                     centerId: 'denari_10',
                     cards: ['denari_4','spade_4','bastoni_4','coppe_4','denari_7','spade_7','bastoni_7','coppe_7','denari_5','spade_5','bastoni_5','coppe_5','denari_10','denari_6','spade_6','bastoni_6','coppe_6','denari_8','spade_8','bastoni_8','coppe_8','bastoni_1','coppe_3','spade_9','spade_10']
-                }
+            const DIAGONAL_LINES = [
+                [0, 6, 12, 18, 24],
+                [4, 8, 12, 16, 20]
             ];
 
             const SINCO_LINES = [
                 [0, 1, 2, 3, 4],
                 [20, 21, 22, 23, 24],
                 [0, 5, 10, 15, 20],
-                [4, 9, 14, 19, 24],
-                [0, 6, 12, 18, 24],
-                [4, 8, 12, 16, 20]
+                [4, 9, 14, 19, 24]
             ];
 
             // =========================================================
@@ -1423,11 +1424,12 @@
                     poker: pokerGroups.some(grp => grp.every(i => marked.has(i))),
                     angolo: [0, 4, 20, 24].every(i => marked.has(i)),
                     rombo: [7, 11, 13, 17].every(i => marked.has(i)),
+                    diagonale: DIAGONAL_LINES.some(line => line.every(i => marked.has(i))),
                     sinco: SINCO_LINES.some(line => line.every(i => marked.has(i)))
                 };
 
-                const labels = { centro: 'Centro', poker: 'Poker', angolo: 'Angolo', rombo: 'Rombo', sinco: 'Sinco!' };
-                const toasts = { centro: 'CENTRO!', poker: 'POKER!', angolo: 'ANGOLO!', rombo: 'ROMBO!', sinco: 'SINCO! HAI VINTO!' };
+                const labels = { centro: 'Centro', poker: 'Poker', angolo: 'Angolo', rombo: 'Rombo', diagonale: 'Diagonale', sinco: 'Sinco!' };
+                const toasts = { centro: 'CENTRO!', poker: 'POKER!', angolo: 'ANGOLO!', rombo: 'ROMBO!', diagonale: 'DIAGONALE!', sinco: 'SINCO! HAI VINTO!' };
 
                 let wonCount = 0;
                 Object.keys(status).forEach(key => {
@@ -1474,6 +1476,8 @@
                 else if (prizeKey === 'poker') {
                     const groups = getPokerGroups(board);
                     (groups[0] || [0, 1, 2, 3]).forEach(i => highlightedCells.add(i));
+                } else if (prizeKey === 'diagonale') {
+                    DIAGONAL_LINES.forEach(line => line.forEach(i => highlightedCells.add(i)));
                 } else if (prizeKey === 'sinco') {
                     SINCO_LINES.forEach(line => line.forEach(i => highlightedCells.add(i)));
                 }
