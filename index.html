@@ -811,6 +811,29 @@
             justify-content: flex-end;
             gap: 8px;
         }
+        /* Griglia 3x2 + Sinco! a tutta larghezza per ospitare anche Poker Sbagliato */
+        .prizes-grid {
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        .prize-pill {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 38px;
+            line-height: 1.15;
+            text-align: center;
+        }
+
+        .prize-pill[data-prize="sinco"] {
+            grid-column: 1 / -1;
+            min-height: 34px;
+        }
+
+        .prize-winner-sub {
+            max-width: 100%;
+        }    
     </style>
 </head>
 <body>
@@ -855,6 +878,7 @@
                 <div class="dropdown-prizes">
                     <button type="button" class="prize-pill" data-prize="centro">Centro</button>
                     <button type="button" class="prize-pill" data-prize="poker">Poker</button>
+                    <button type="button" class="prize-pill" data-prize="poker_sbagliato">Poker Sbagliato</button>
                     <button type="button" class="prize-pill" data-prize="angolo">Angolo</button>
                     <button type="button" class="prize-pill" data-prize="rombo">Rombo</button>
                     <button type="button" class="prize-pill" data-prize="diagonale">Diagonale</button>
@@ -1416,23 +1440,42 @@
                 renderGame();
                 evaluatePrizes(board, true);
             }
+            
 
-            function evaluatePrizes(board, celebrate) {
+            const TOP_POKER_CELLS = [0, 1, 2, 3];
+
+function getOtherPokerGroups(board) {
+    const byVal = {};
+    board.cards.forEach((cid, idx) => {
+        const v = CARD_INFO[cid].value;
+        if (!byVal[v]) byVal[v] = [];
+        byVal[v].push(idx);
+    });
+    return Object.values(byVal).filter(arr => {
+        if (arr.length !== 4) return false;
+        const sorted = [...arr].sort((a, b) => a - b);
+        return !sorted.every((val, i) => val === TOP_POKER_CELLS[i]);
+    });
+}
+
+function evaluatePrizes(board, celebrate) {
+    const otherPokerGroups = getOtherPokerGroups(board);
                 const bState = getBoardState(board.id);
                 const marked = new Set(bState.marked);
                 const pokerGroups = getPokerGroups(board);
 
                 const status = {
                     centro: marked.has(12),
-                    poker: pokerGroups.some(grp => grp.every(i => marked.has(i))),
+                    poker: TOP_POKER_CELLS.every(i => marked.has(i)),
+poker_sbagliato: otherPokerGroups.some(grp => grp.every(i => marked.has(i))),
                     angolo: [0, 4, 20, 24].every(i => marked.has(i)),
                     rombo: [7, 11, 13, 17].every(i => marked.has(i)),
                     diagonale: DIAGONAL_LINES.some(line => line.every(i => marked.has(i))),
                     sinco: SINCO_LINES.some(line => line.every(i => marked.has(i)))
                 };
 
-                const labels = { centro: 'Centro', poker: 'Poker', angolo: 'Angolo', rombo: 'Rombo', diagonale: 'Diagonale', sinco: 'Sinco!' };
-                const toasts = { centro: 'CENTRO!', poker: 'POKER!', angolo: 'ANGOLO!', rombo: 'ROMBO!', diagonale: 'DIAGONALE!', sinco: 'SINCO! HAI VINTO!' };
+                const labels = { centro: 'Centro', poker: 'Poker', poker_sbagliato: 'Poker Sbagliato', angolo: 'Angolo', rombo: 'Rombo', diagonale: 'Diagonale', sinco: 'Sinco!' };
+                const toasts = { centro: 'CENTRO!', poker: 'POKER!', poker_sbagliato: 'POKER SBAGLIATO!', angolo: 'ANGOLO!', rombo: 'ROMBO!', diagonale: 'DIAGONALE!', sinco: 'SINCO! HAI VINTO!' };
 
                 let wonCount = 0;
                 Object.keys(status).forEach(key => {
@@ -1477,8 +1520,15 @@
                 else if (prizeKey === 'angolo') [0, 4, 20, 24].forEach(i => highlightedCells.add(i));
                 else if (prizeKey === 'rombo') [7, 11, 13, 17].forEach(i => highlightedCells.add(i));
                 else if (prizeKey === 'poker') {
-                    const groups = getPokerGroups(board);
-                    (groups[0] || [0, 1, 2, 3]).forEach(i => highlightedCells.add(i));
+                    TOP_POKER_CELLS.forEach(i => highlightedCells.add(i));
+                } else if (prizeKey === 'poker_sbagliato') {
+                    const curBoard = BOARDS.find(b => b.id === state.selectedBoardId);
+                    if (curBoard) {
+                        const others = getOtherPokerGroups(curBoard);
+                        const markedSet = new Set(getBoardState(curBoard.id).marked);
+                        const completed = others.filter(grp => grp.every(i => markedSet.has(i)));
+                        (completed.length > 0 ? completed : others).flat().forEach(i => highlightedCells.add(i));
+                    }
                 } else if (prizeKey === 'diagonale') {
                     DIAGONAL_LINES.forEach(line => line.forEach(i => highlightedCells.add(i)));
                 } else if (prizeKey === 'sinco') {
