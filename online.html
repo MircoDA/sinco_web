@@ -1310,6 +1310,17 @@
             // 4. STATO APPLICAZIONE & MULTIPLAYER PEERJS
             // =========================================================
             const PEER_PREFIX = 'sinco-napoletano-room-';
+            const PEER_OPTIONS = {
+                debug: 0,
+                config: {
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' },
+                        { urls: 'stun:stun1.l.google.com:19302' },
+                        { urls: 'stun:stun2.l.google.com:19302' },
+                        { urls: 'stun:stun.cloudflare.com:3478' }
+                    ]
+                }
+            };
             const state = {
                 screen: 'lobby', // 'lobby' | 'boards' | 'game' | 'dealer'
                 playerName: '',
@@ -1327,6 +1338,7 @@
                 peer: null,
                 peerId: '',
                 hostConn: null,
+                joinTimer: null,
                 clients: {},      // { [peerId]: { conn, name } }
                 roomState: {
                     takenBoards: {}, // { [boardId]: { name, peerId } }
@@ -1519,14 +1531,26 @@
                 syncUI();
 
                 try {
-                    const peer = new window.Peer(PEER_PREFIX + code, { debug: 0 });
+                    const peer = new window.Peer(PEER_PREFIX + code, PEER_OPTIONS);
                     mp.peer = peer;
 
                     peer.on('open', id => {
                         mp.peerId = id;
                         mp.status = 'connected';
-                        showToast(`Stanza ${code} pronta!`, false);
+                        showToast(`Stanza ${code} pronta! Tieni aperta questa pagina.`, false);
                         syncUI();
+                    });
+
+                    peer.on('disconnected', () => {
+                        if (mp.role === 'host' && mp.peer && !mp.peer.destroyed) {
+                            mp.status = 'connecting';
+                            syncUI();
+                            setTimeout(() => {
+                                if (mp.peer && !mp.peer.destroyed && mp.peer.disconnected) {
+                                    try { mp.peer.reconnect(); } catch (e) {}
+                                }
+                            }, 1200);
+                        }
                     });
 
                     peer.on('connection', conn => {
@@ -1552,7 +1576,7 @@
                         if (err && err.type === 'unavailable-id' && retry < 5) {
                             createRoom(retry + 1);
                         } else {
-                            showToast('Errore creazione stanza: riprova', false);
+                            showToast(`Errore stanza (${err ? err.type : 'rete'}): riprova`, false);
                             leaveRoom(true);
                         }
                     });
@@ -1560,6 +1584,13 @@
                     showToast('Errore PeerJS', false);
                     leaveRoom(true);
                 }
+            }
+
+            function setJoinButtonState(connecting) {
+                const btn = document.getElementById('btn-join-room');
+                if (!btn) return;
+                btn.disabled = connecting;
+                btn.textContent = connecting ? '⏳ Connessione...' : 'Entra in Stanza';
             }
 
             function joinRoom() {
@@ -1580,19 +1611,31 @@
                 mp.role = 'client';
                 mp.status = 'connecting';
                 mp.roomCode = code;
-                showToast(`Connessione a ${code}...`, false);
+                setJoinButtonState(true);
+                showToast(`Connessione alla stanza ${code}...`, false);
+
+                // Timeout di sicurezza: evita che resti bloccato all'infinito
+                clearTimeout(mp.joinTimer);
+                mp.joinTimer = setTimeout(() => {
+                    if (mp.role === 'client' && mp.status === 'connecting') {
+                        showToast('Tempo scaduto: il Mazziere deve tenere la pagina aperta a schermo acceso.', false);
+                        leaveRoom(true);
+                    }
+                }, 12000);
 
                 try {
-                    const peer = new window.Peer(undefined, { debug: 0 });
+                    const peer = new window.Peer(undefined, PEER_OPTIONS);
                     mp.peer = peer;
 
                     peer.on('open', id => {
                         mp.peerId = id;
-                        const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+                        const conn = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' });
                         mp.hostConn = conn;
 
                         conn.on('open', () => {
+                            clearTimeout(mp.joinTimer);
                             mp.status = 'connected';
+                            setJoinButtonState(false);
                             conn.send({ type: 'HELLO', name: state.playerName });
                             showToast(`Entrato nella stanza ${code}!`, false);
                             showScreen('boards');
@@ -1621,29 +1664,54 @@
                         });
 
                         conn.on('close', () => {
+                            clearTimeout(mp.joinTimer);
+                            setJoinButtonState(false);
                             showToast('Il Mazziere ha chiuso la stanza', false);
                             leaveRoom(true);
                             showScreen('lobby');
                         });
 
                         conn.on('error', () => {
-                            showToast('Errore di connessione', false);
+                            clearTimeout(mp.joinTimer);
+                            setJoinButtonState(false);
+                            showToast('Errore di connessione con il Mazziere', false);
                             leaveRoom(true);
                             showScreen('lobby');
                         });
                     });
 
-                    peer.on('error', () => {
-                        showToast(`Stanza ${code} non trovata`, false);
+                    peer.on('error', err => {
+                        clearTimeout(mp.joinTimer);
+                        setJoinButtonState(false);
+                        const errType = err && err.type ? err.type : 'rete';
+                        if (errType === 'peer-unavailable') {
+                            showToast(`Stanza ${code} non trovata: controlla il codice e che il Mazziere sia aperto`, false);
+                        } else {
+                            showToast(`Errore connessione (${errType}): riprova`, false);
+                        }
                         leaveRoom(true);
                     });
                 } catch (e) {
+                    clearTimeout(mp.joinTimer);
+                    setJoinButtonState(false);
                     showToast('Errore di connessione', false);
                     leaveRoom(true);
                 }
             }
 
+            // Riconnessione automatica dell'Host quando rientra nel browser (es. dopo WhatsApp)
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && mp.role === 'host' && mp.peer && !mp.peer.destroyed && mp.peer.disconnected) {
+                    try {
+                        mp.peer.reconnect();
+                        showToast('Stanza riconnessa!', false);
+                    } catch (e) {}
+                }
+            });
+
             function leaveRoom(silent) {
+                clearTimeout(mp.joinTimer);
+                setJoinButtonState(false);
                 try {
                     if (mp.role === 'client' && mp.hostConn && mp.hostConn.open) {
                         mp.hostConn.send({ type: 'RELEASE_BOARD' });
