@@ -1447,7 +1447,7 @@
 function getOtherPokerGroups(board) {
     const byVal = {};
     board.cards.forEach((cid, idx) => {
-        const v = CARD_INFO[cid].value;
+        const v = CARD_INFO[cid].val;
         if (!byVal[v]) byVal[v] = [];
         byVal[v].push(idx);
     });
