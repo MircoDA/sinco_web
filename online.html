@@ -601,22 +601,22 @@
             cursor: pointer;
             text-align: center;
             line-height: 1.15;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 38px;
         }
 
-        .prize-pill.won {
-            background: linear-gradient(135deg, var(--gold-light), var(--gold));
-            color: #1c1202;
-            border-color: #fffbeb;
+        /* Sinco! su tutta la riga inferiore per una griglia 3x2 + finale ordinata */
+        .prize-pill[data-prize="sinco"] {
+            grid-column: 1 / -1;
+            min-height: 34px;
         }
-
-        .prize-pill.taken-other {
-            background: rgba(185, 28, 28, 0.22);
-            border-color: rgba(248, 113, 113, 0.45);
-            color: #fecaca;
-        }
-
+/* ... existing code ... -->
         .prize-sub {
             display: block;
+            max-width: 100%;
             font-size: 9px;
             font-weight: 700;
             margin-top: 2px;
@@ -1013,6 +1013,7 @@
                 <div class="prizes-grid">
                     <button type="button" class="prize-pill" data-prize="centro">Centro</button>
                     <button type="button" class="prize-pill" data-prize="poker">Poker</button>
+                    <button type="button" class="prize-pill" data-prize="poker_sbagliato">Poker Sbagliato</button>
                     <button type="button" class="prize-pill" data-prize="angolo">Angolo</button>
                     <button type="button" class="prize-pill" data-prize="rombo">Rombo</button>
                     <button type="button" class="prize-pill" data-prize="diagonale">Diagonale</button>
@@ -1239,8 +1240,13 @@
             ];
 
             const PRIZE_LABELS = {
-                centro: 'Centro', poker: 'Poker', angolo: 'Angolo',
-                rombo: 'Rombo', diagonale: 'Diagonale', sinco: 'Sinco!'
+                centro: 'Centro',
+                poker: 'Poker',
+                poker_sbagliato: 'Poker Sbagliato',
+                angolo: 'Angolo',
+                rombo: 'Rombo',
+                diagonale: 'Diagonale',
+                sinco: 'Sinco!'
             };
 
             // 12 Palette vivaci per le farfalline randomiche
@@ -1342,7 +1348,7 @@
                 clients: {},      // { [peerId]: { conn, name } }
                 roomState: {
                     takenBoards: {}, // { [boardId]: { name, peerId } }
-                    prizes: { centro: null, poker: null, angolo: null, rombo: null, diagonale: null, sinco: null },
+                    prizes: { centro: null, poker: null, poker_sbagliato: null, angolo: null, rombo: null, diagonale: null, sinco: null },
                     playerCount: 0
                 }
             };
@@ -1367,6 +1373,17 @@
                     byVal[v].push(idx);
                 });
                 return Object.values(byVal).filter(arr => arr.length === 4);
+            }
+
+            // Il Poker valido è sempre formato dalle prime 4 carte in alto a sinistra (indici 0, 1, 2, 3)
+            const TOP_POKER_CELLS = [0, 1, 2, 3];
+
+            // Poker Sbagliato: qualsiasi altra combinazione di 4 carte dello stesso valore non in prima riga
+            function getOtherPokerGroups(board) {
+                return getPokerGroups(board).filter(g => {
+                    const sorted = [...g].sort((a, b) => a - b);
+                    return !(sorted.length === 4 && sorted.every((v, i) => v === TOP_POKER_CELLS[i]));
+                });
             }
 
             // =========================================================
@@ -1456,7 +1473,7 @@
             function resetRoomState() {
                 mp.roomState = {
                     takenBoards: {},
-                    prizes: { centro: null, poker: null, angolo: null, rombo: null, diagonale: null, sinco: null },
+                    prizes: { centro: null, poker: null, poker_sbagliato: null, angolo: null, rombo: null, diagonale: null, sinco: null },
                     playerCount: 0
                 };
             }
@@ -1915,11 +1932,12 @@
             function evaluatePrizes(board, celebrate) {
                 const bData = getBoardData(board.id);
                 const m = new Set(bData.cells);
-                const pokerGroups = getPokerGroups(board);
+                const otherPokerGroups = getOtherPokerGroups(board);
 
                 const localStatus = {
                     centro: m.has(12),
-                    poker: pokerGroups.some(g => g.every(i => m.has(i))),
+                    poker: TOP_POKER_CELLS.every(i => m.has(i)),
+                    poker_sbagliato: otherPokerGroups.some(g => g.every(i => m.has(i))),
                     angolo: [0, 4, 20, 24].every(i => m.has(i)),
                     rombo: [7, 11, 13, 17].every(i => m.has(i)),
                     diagonale: DIAGONAL_LINES.some(line => line.every(i => m.has(i))),
@@ -1982,7 +2000,13 @@
                 highlightedCells.clear();
                 let cells = [];
                 if (key === 'centro') cells = [12];
-                else if (key === 'poker') cells = getPokerGroups(board)[0] || [0, 1, 2, 3];
+                else if (key === 'poker') cells = [...TOP_POKER_CELLS];
+                else if (key === 'poker_sbagliato') {
+                    const others = getOtherPokerGroups(board);
+                    const m = new Set(getBoardData(board.id).cells);
+                    const completed = others.filter(g => g.every(i => m.has(i)));
+                    cells = (completed.length > 0 ? completed : others).flat();
+                }
                 else if (key === 'angolo') cells = [0, 4, 20, 24];
                 else if (key === 'rombo') cells = [7, 11, 13, 17];
                 else if (key === 'diagonale') cells = DIAGONAL_LINES.flat();
@@ -2171,7 +2195,7 @@
             document.getElementById('btn-new-round').addEventListener('click', () => {
                 openConfirm('Nuova Partita', 'Vuoi azzerare le carte estratte e i premi della stanza?', () => {
                     state.drawnIds = [];
-                    mp.roomState.prizes = { centro: null, poker: null, angolo: null, rombo: null, diagonale: null, sinco: null };
+                    mp.roomState.prizes = { centro: null, poker: null, poker_sbagliato: null, angolo: null, rombo: null, diagonale: null, sinco: null };
                     broadcastRoomState({ kind: 'NEW_ROUND' });
                     syncUI();
                 });
